@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: CLAIMS_DB
+    schema: BRONZE
+    tables:
+      - name: beneficiary
+      - name: carrier
+      - name: inpatient
+      - name: outpatient
+      - name: rx
