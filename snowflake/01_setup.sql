@@ -1,0 +1,17 @@
+-- Use the admin role, which can create everything below
+USE ROLE ACCOUNTADMIN;
+
+-- Smallest warehouse; pauses after 60 idle seconds to save credits
+CREATE WAREHOUSE IF NOT EXISTS CLAIMS_WH
+  WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+
+-- The project database
+CREATE DATABASE IF NOT EXISTS CLAIMS_DB;
+
+-- One schema per layer
+CREATE SCHEMA IF NOT EXISTS CLAIMS_DB.BRONZE;
+CREATE SCHEMA IF NOT EXISTS CLAIMS_DB.SILVER;
+CREATE SCHEMA IF NOT EXISTS CLAIMS_DB.GOLD;
