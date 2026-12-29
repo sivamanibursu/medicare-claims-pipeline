@@ -8,6 +8,6 @@ ALTER GIT REPOSITORY CLAIMS_DB.PUBLIC.CLAIMS_REPO FETCH;
 ALTER DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
   ADD VERSION FROM '@CLAIMS_DB.PUBLIC.CLAIMS_REPO/branches/main/claims_dbt';
 
--- Build one model (change the name for each new model)
+-- Build all five staging models (to build one, use e.g. 'run --select stg_rx')
 EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
-  ARGS = 'run --select stg_inpatient';
+  ARGS = 'run --select staging';
