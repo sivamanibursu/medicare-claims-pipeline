@@ -47,3 +47,10 @@ models:
         tests:
           - not_null
           - unique
+
+  - name: agg_top_diagnoses
+    columns:
+      - name: diagnosis_year_key
+        tests:
+          - not_null
+          - unique
