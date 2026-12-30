@@ -40,3 +40,10 @@ models:
       - name: beneficiary_id
         tests:
           - not_null
+
+  - name: agg_patient_yearly_cost
+    columns:
+      - name: beneficiary_year_key
+        tests:
+          - not_null
+          - unique
