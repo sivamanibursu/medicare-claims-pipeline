@@ -30,3 +30,13 @@ models:
       - name: beneficiary_id
         tests:
           - not_null
+
+  - name: fct_prescriptions
+    columns:
+      - name: prescription_event_id
+        tests:
+          - not_null
+          - unique
+      - name: beneficiary_id
+        tests:
+          - not_null
