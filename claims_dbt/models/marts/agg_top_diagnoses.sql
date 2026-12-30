@@ -12,5 +12,7 @@ select
     round(avg(paid_amount), 2)                        as avg_paid_per_claim,
     rank() over (partition by claim_year order by sum(paid_amount) desc) as diagnosis_rank
 from {{ ref('fct_claims') }}
+-- claims with no diagnosis code, or no readable start date, can't be placed on a code and year, so they're left out
 where primary_diagnosis_code is not null
+  and claim_year is not null
 group by claim_year, primary_diagnosis_code

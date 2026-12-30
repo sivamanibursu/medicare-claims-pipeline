@@ -8,8 +8,9 @@ with inpatient as (
         claim_id,
         claim_segment,
         beneficiary_id,
-        claim_start_date,
-        claim_end_date,
+        -- a few inpatient claims have no start or end date; the admission and discharge dates stand in for them
+        coalesce(claim_start_date, admission_date)  as claim_start_date,
+        coalesce(claim_end_date, discharge_date)    as claim_end_date,
         diagnosis_code_1     as primary_diagnosis_code,
         claim_paid_amount    as paid_amount
     from {{ ref('stg_inpatient') }}
