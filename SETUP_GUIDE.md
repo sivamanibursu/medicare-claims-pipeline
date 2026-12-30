@@ -774,6 +774,194 @@ Result: 6 models built and 22 tests passed (`PASS=28 WARN=0 ERROR=0`).
 
 ---
 
+## 29. Add the Claims Fact Table (fct_claims)
+`fct_claims.sql` stacks inpatient, outpatient and carrier claims into one table, one row per claim. Carrier lines are added back up to one row per claim first. `claim_key` (type, claim id and segment) is unique, and `beneficiary_year_key` joins each claim to dim_beneficiary. `_marts_models.yml` now holds 8 tests, 4 of them for fct_claims.
+
+```powershell
+# Create the model and replace the tests file, pasting in each file
+code claims_dbt\models\marts\fct_claims.sql
+code claims_dbt\models\marts\_marts_models.yml
+
+# Save them to GitHub
+git add .
+git commit -m "Add fct_claims marts model with tests"
+git push
+```
+
+In Snowflake, run 07_dbt_run_and_test.sql as it is.
+
+Result: 7 models built and 26 tests passed (`PASS=33 WARN=0 ERROR=0`).
+
+---
+
+## 30. Add the Prescriptions Fact Table (fct_prescriptions)
+`fct_prescriptions.sql` gives one row per filled prescription. It adds `beneficiary_year_key` to join to dim_beneficiary, `fill_year`, and `plan_paid_amount` (total drug cost minus what the patient paid). `_marts_models.yml` now holds 11 tests, 3 of them for fct_prescriptions.
+
+```powershell
+# Create the model and replace the tests file, pasting in each file
+code claims_dbt\models\marts\fct_prescriptions.sql
+code claims_dbt\models\marts\_marts_models.yml
+
+# Save them to GitHub
+git add .
+git commit -m "Add fct_prescriptions marts model with tests"
+git push
+```
+
+In Snowflake, run 07_dbt_run_and_test.sql as it is.
+
+Result: 8 models built and 29 tests passed (`PASS=37 WARN=0 ERROR=0`).
+
+---
+
+## 31. Add the Yearly Patient Cost Summary (agg_patient_yearly_cost)
+`agg_patient_yearly_cost.sql` gives one row per beneficiary per year. It totals each person's claims by type from fct_claims and their drug costs from fct_prescriptions, then joins both onto dim_beneficiary, so people with no claims still appear with 0. `total_paid` is everything Medicare paid for that person that year. `_marts_models.yml` now holds 13 tests, 2 of them for this table.
+
+```powershell
+# Create the model and replace the tests file, pasting in each file
+code claims_dbt\models\marts\agg_patient_yearly_cost.sql
+code claims_dbt\models\marts\_marts_models.yml
+
+# Save them to GitHub
+git add .
+git commit -m "Add agg_patient_yearly_cost summary model with tests"
+git push
+```
+
+In Snowflake, run 07_dbt_run_and_test.sql as it is.
+
+Result: 9 models built and 31 tests passed (`PASS=40 WARN=0 ERROR=0`).
+
+---
+
+## 32. Add the Top Diagnoses Summary (agg_top_diagnoses) and Fix Missing Claim Dates
+`agg_top_diagnoses.sql` gives one row per primary diagnosis code per year, with claim count, people count and total paid. `diagnosis_rank` ranks codes by total paid within each year (RANK() OVER (PARTITION BY claim_year ...)), so the top 10 is `WHERE diagnosis_rank <= 10`. `_marts_models.yml` now holds 15 tests, 2 of them for this table.
+
+The first full build failed one test: `not_null_agg_top_diagnoses_diagnosis_year_key`. The key joins claim year and diagnosis code, so a claim with no year gave an empty key. Checks in 09_gold_checks.sql showed:
+
+```sql
+-- Claims whose start date didn't convert to a real date, by type
+-- Result: outpatient 11,253, inpatient 68, carrier 0
+SELECT claim_type, COUNT(*) AS claims_without_date
+FROM CLAIMS_DB.GOLD.FCT_CLAIMS
+WHERE claim_start_date IS NULL
+GROUP BY claim_type;
+
+-- Raw CMS values for those outpatient claims
+-- Result: CLM_FROM_DT and CLM_THRU_DT are both null for all 11,253, so the dates are missing in the source, not a conversion bug
+SELECT clm_from_dt, clm_thru_dt, COUNT(*) AS claims
+FROM CLAIMS_DB.BRONZE.OUTPATIENT
+WHERE TRY_TO_DATE(clm_from_dt, 'YYYYMMDD') IS NULL
+GROUP BY clm_from_dt, clm_thru_dt
+ORDER BY claims DESC
+LIMIT 10;
+```
+
+Decisions:
+- **Inpatient (68 claims):** these have admission and discharge dates, so fct_claims now uses `coalesce(claim_start_date, admission_date)` and `coalesce(claim_end_date, discharge_date)`. Admission and discharge are used for start and end separately, not one date for both, so each stay keeps its real length. All 66,773 inpatient claims are now used.
+- **Outpatient (11,253 claims, about 1.4%):** no date of any kind, so nothing can place them in a year. They stay in fct_claims and its totals, but are left out of the yearly tables (agg_patient_yearly_cost, agg_top_diagnoses). agg_top_diagnoses filters `claim_year is not null`.
+
+```powershell
+# Create the model, replace fct_claims and the tests file, pasting in each file
+code claims_dbt\models\marts\agg_top_diagnoses.sql
+code claims_dbt\models\marts\fct_claims.sql
+code claims_dbt\models\marts\_marts_models.yml
+
+# Save them to GitHub
+git add .
+git commit -m "Add agg_top_diagnoses and use admission and discharge dates for inpatient claims missing dates"
+git push
+```
+
+In Snowflake, run 07_dbt_run_and_test.sql with a selector, so only fct_claims and the models built from it are rebuilt:
+
+```sql
+-- The + after the name also rebuilds every model that depends on fct_claims
+EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
+  ARGS = 'build --select fct_claims+';
+```
+
+With `build --select fct_claims+` the result is 3 models and 8 tests (`PASS=11`). A full `build` was also run: 10 models built and 33 tests passed (`PASS=43 WARN=0 ERROR=0`).
+
+---
+
+## 33. Add the Spending by Service Summary (agg_spending_by_service) and Finish Gold
+`agg_spending_by_service.sql` gives one row per year per service type: inpatient, outpatient, carrier and prescription drugs. It shows records, people served, total paid and `pct_of_year_total`, each service's share of that year's spending. For drugs, paid is the plan's share, so it compares with the medical claims. `_marts_models.yml` now holds 18 tests, 3 of them for this table.
+
+The Snowflake checks were split into two files: `09_gold_checks.sql` (one section per Gold table: counts and one look at the results) and `10_data_quality_checks.sql` (the missing-date investigation, with results as comments).
+
+```powershell
+# Create the model and replace the tests file, pasting in each file
+code claims_dbt\models\marts\agg_spending_by_service.sql
+code claims_dbt\models\marts\_marts_models.yml
+
+# Save the check scripts with the other Snowflake scripts
+code snowflake\09_gold_checks.sql
+code snowflake\10_data_quality_checks.sql
+
+# Save them to GitHub
+git add .
+git commit -m "Add agg_spending_by_service summary model and Gold check scripts"
+git push
+```
+
+In Snowflake, run 07_dbt_run_and_test.sql with a plain `build`.
+
+Result: all 11 models built and 36 tests passed (`PASS=47 WARN=0 ERROR=0`). Gold is complete: dim_beneficiary, fct_claims, fct_prescriptions, agg_patient_yearly_cost, agg_top_diagnoses, agg_spending_by_service.
+
+---
+
+## 34. Check Claim Volumes by Month and Save Everything to GitHub
+2010 had clearly fewer claims than 2008-2009, so claims were counted per month (section 4 of `10_data_quality_checks.sql`):
+
+```sql
+-- Claims per month, 2008-2010
+SELECT claim_year,
+       MONTH(claim_start_date) AS claim_month,
+       COUNT(*)                AS claims
+FROM CLAIMS_DB.GOLD.FCT_CLAIMS
+WHERE claim_year BETWEEN 2008 AND 2010
+GROUP BY claim_year, claim_month
+ORDER BY claim_year, claim_month;
+```
+
+Result: 2008-2009 run steadily at about 170,000-190,000 claims a month; 2010 falls every month, from 171,692 in January to 45,605 in December. 2010 is incompletely captured in this sample, so no code change; it is recorded in Data Quality Notes.
+
+Then the guide, the check scripts and the last Gold model were saved to GitHub.
+
+```powershell
+# Move the latest guide from Downloads into the repo, replacing the older copy
+Move-Item $HOME\Downloads\SETUP_GUIDE.md D:\projects\medicare-claims-pipeline\ -Force
+
+# See everything that changed
+git status
+
+# Save it all to GitHub
+git add .
+git commit -m "Finish Gold layer, add check scripts and data quality notes"
+git push
+```
+
+---
+
+## Data Quality Notes
+Known gaps in the source data, found while building Gold (Dec 31, 2026). All counts are from CMS DE-SynPUF sample 1.
+
+| Claim type | Claims | Dates in the data | Missing | How it's handled |
+|---|---|---|---|---|
+| Inpatient (hospital stays) | 66,773 | claim start, claim end, admission, discharge | 68 claims have no claim start or claim end date, but do have admission and discharge dates | fct_claims uses admission date as start and discharge date as end, so all 66,773 are used |
+| Outpatient (hospital visits) | 790,790 | claim start, claim end only (no admission or discharge, since visits are same-day) | 11,253 claims (about 1.4%) have no start and no end date; both are null in the raw CMS file | Kept in fct_claims and its totals; left out of agg_patient_yearly_cost and agg_top_diagnoses, which need a year |
+| Carrier (doctor services) | 4,709,082 | claim start, claim end | None | Nothing needed |
+
+Other notes:
+- **dim_beneficiary.death_date:** null means the person was alive that year, not missing data (about 1,800 deaths a year).
+- **Outpatient visits:** where dates exist, start and end are the same day.
+- **2007 claims:** 538 claims (226 inpatient, 312 outpatient) started in late 2007, before the 2008-2010 coverage years. They appear as a partial 2007 year in agg_spending_by_service and agg_top_diagnoses (so 2007 shares, like inpatient at 91%, are not comparable), and are not in agg_patient_yearly_cost, which has no 2007 rows.
+- **2010 claims fade out:** 2008-2009 run at about 170,000-190,000 claims a month, but 2010 falls steadily from 171,692 in January to 45,605 in December, while the number of people drops only slightly. 2010 looks incompletely captured in this sample, so 2010 totals are understated and 2010 is not directly comparable with 2008-2009. Query: 10_data_quality_checks.sql, section 4.
+- **January 2008 is low (76,719 claims):** claims that began before 2008 aren't in the data, so the first months ramp up.
+
+---
+
 ## Each New Session
 ```powershell
 # Open the project in VS Code, then in its terminal:
