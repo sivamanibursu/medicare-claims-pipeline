@@ -1,0 +1,72 @@
+version: 2
+
+# Tests for the Silver staging models.
+# dbt turns each test into a query that looks for bad rows; a test passes when it finds none.
+
+models:
+  - name: stg_beneficiary
+    columns:
+      - name: beneficiary_id
+        tests:
+          - not_null
+      - name: coverage_year
+        tests:
+          - not_null
+          - accepted_values:
+              values: [2008, 2009, 2010]
+              quote: false
+
+  - name: stg_inpatient
+    columns:
+      - name: claim_id
+        tests:
+          - not_null
+      - name: beneficiary_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_beneficiary')
+              field: beneficiary_id
+
+  - name: stg_outpatient
+    columns:
+      - name: claim_id
+        tests:
+          - not_null
+      - name: beneficiary_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_beneficiary')
+              field: beneficiary_id
+
+  - name: stg_carrier
+    columns:
+      - name: claim_id
+        tests:
+          - not_null
+      - name: line_number
+        tests:
+          - not_null
+      - name: hcpcs_code
+        tests:
+          - not_null
+      - name: beneficiary_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_beneficiary')
+              field: beneficiary_id
+
+  - name: stg_rx
+    columns:
+      - name: prescription_event_id
+        tests:
+          - not_null
+          - unique
+      - name: beneficiary_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_beneficiary')
+              field: beneficiary_id

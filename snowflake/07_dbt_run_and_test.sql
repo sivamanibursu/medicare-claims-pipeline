@@ -11,3 +11,7 @@ ALTER DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
 -- Build all five staging models (to build one, use e.g. 'run --select stg_rx')
 EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
   ARGS = 'run --select staging';
+
+-- Test the staging models (checks in models/staging/_staging_models.yml)
+EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
+  ARGS = 'test --select staging';
