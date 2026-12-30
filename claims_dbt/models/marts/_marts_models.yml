@@ -54,3 +54,14 @@ models:
         tests:
           - not_null
           - unique
+
+  - name: agg_spending_by_service
+    columns:
+      - name: service_year_key
+        tests:
+          - not_null
+          - unique
+      - name: service_type
+        tests:
+          - accepted_values:
+              values: ['inpatient', 'outpatient', 'carrier', 'prescription drugs']
