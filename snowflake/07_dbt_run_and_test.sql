@@ -8,10 +8,7 @@ ALTER GIT REPOSITORY CLAIMS_DB.PUBLIC.CLAIMS_REPO FETCH;
 ALTER DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
   ADD VERSION FROM '@CLAIMS_DB.PUBLIC.CLAIMS_REPO/branches/main/claims_dbt';
 
--- Build all five staging models (to build one, use e.g. 'run --select stg_rx')
+-- Build all five staging models, then run their tests, in one statement.
+-- 'build' runs each model and tests it straight after; a failing test stops the models that depend on it.
 EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
-  ARGS = 'run --select staging';
-
--- Test the staging models (checks in models/staging/_staging_models.yml)
-EXECUTE DBT PROJECT CLAIMS_DB.PUBLIC.CLAIMS_DBT
-  ARGS = 'test --select staging';
+  ARGS = 'build --select staging';
