@@ -1,0 +1,18 @@
+version: 2
+
+# Tests for the Gold models.
+
+models:
+  - name: dim_beneficiary
+    columns:
+      - name: beneficiary_year_key
+        tests:
+          - not_null
+          - unique
+      - name: sex
+        tests:
+          - accepted_values:
+              values: ['Male', 'Female']
+      - name: chronic_condition_count
+        tests:
+          - not_null
