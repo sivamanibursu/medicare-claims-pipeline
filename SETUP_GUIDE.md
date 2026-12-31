@@ -944,6 +944,210 @@ git push
 
 ---
 
+## 35. Install Docker Desktop (for Airflow)
+Airflow will run in Docker containers. On Windows, Docker Desktop runs containers inside WSL 2, a small Linux system built into Windows. Virtualization was checked first in Task Manager > Performance > CPU ("Virtualization: Enabled").
+
+```powershell
+# In PowerShell as administrator: install WSL 2, then restart the laptop
+wsl --install
+
+# Check which Docker Desktop download fits this laptop (AMD64 = "Download for Windows (AMD64)")
+$env:PROCESSOR_ARCHITECTURE
+```
+
+Docker Desktop for Windows was downloaded from https://www.docker.com and installed as a per-user installation with WSL 2 (no admin rights needed). The Docker sign-in screen was skipped. On first start it reported "Virtual Machine Platform is not enabled", so the feature was turned on:
+
+```powershell
+# In PowerShell as administrator: turn on Virtual Machine Platform, then answer Y to restart
+Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+```
+
+Note: a normal PowerShell window gives "The requested operation requires elevation"; it has to be opened with "Run as administrator". Shut down and power on doesn't always apply Windows features (Fast Startup), so use Restart.
+
+After the restart, with Docker Desktop running, in a normal PowerShell window:
+
+```powershell
+# Check Docker is installed
+docker --version
+
+# Download and run Docker's test container
+docker run hello-world
+```
+
+Result: Docker version 29.10.2, and "Hello from Docker!" printed. Docker works, so scheduling will use Airflow.
+
+---
+
+## 36. Download Airflow's Docker Setup and Initialize It
+Airflow is the scheduler that will run the pipeline's steps in order every day. It runs as several Docker containers (scheduler, web page, a postgres database for run history, a redis queue), all listed in Airflow's official docker-compose.yaml. Version used: apache/airflow:3.4.1.
+
+From here on, we use the VS Code terminal.
+
+```powershell
+# Go to the project
+cd D:\projects\medicare-claims-pipeline
+
+# Make an airflow folder with the 4 subfolders Airflow expects
+mkdir airflow\dags, airflow\logs, airflow\plugins, airflow\config
+cd airflow
+
+# Download Airflow's official Docker Compose file
+Invoke-WebRequest -Uri "https://airflow.apache.org/docs/apache-airflow/stable/docker-compose.yaml" -OutFile docker-compose.yaml
+
+# Check it arrived (docker-compose.yaml next to the 4 folders)
+dir
+
+# See which Airflow version the file uses
+Select-String -Path docker-compose.yaml -Pattern "AIRFLOW_IMAGE_NAME"
+
+# Tell Airflow which user ID to run as (Windows needs this file to avoid a warning)
+Set-Content -Path .env -Value "AIRFLOW_UID=50000"
+
+# Keep Airflow's log files out of GitHub
+Add-Content -Path ..\.gitignore -Value "airflow/logs/"
+
+# Download Airflow's images (about 1-2 GB) and set up its database and login (first time only)
+docker compose up airflow-init
+```
+
+Result: images pulled (postgres:16, redis:7.2-bookworm, apache/airflow:3.4.1) and airflow-init finished.
+
+Note: VS Code may offer to enable "python.terminal.useEnvFile" when the .env file appears; it is harmless either way. The "FERNET_KEY variable is not set" warnings are expected with the default setup; a key will be set before any passwords are stored in Airflow.
+
+---
+
+## 37. Start Airflow and Open Its Web Page
+```powershell
+# Start all of Airflow's containers in the background
+docker compose up -d
+
+# Check they're running (wait about a minute, run again until they say "healthy")
+docker compose ps
+```
+
+Windows Firewall asked to allow Docker Desktop Backend on networks; allowed, so the browser can reach port 8080. Result: 8 of 8 containers up (postgres, redis, apiserver, scheduler, dag-processor, worker, triggerer; init exits after setup). The init run warned "Not enough memory... at least 4GB, you have 3.7G"; Airflow runs anyway.
+
+Then open http://localhost:8080 in the browser and sign in with the local default login (username airflow, password airflow). The Dashboard shows MetaDatabase, Scheduler, Triggerer and Dag Processor all healthy.
+
+---
+
+## 38. Encrypt Stored Passwords and Keep Airflow Local
+A Fernet key lets Airflow encrypt the passwords it stores (AWS and Snowflake logins come next). The key lives in airflow/.env, which is kept out of GitHub. The web page is limited to this laptop, because Windows Firewall was allowed for public networks.
+
+```powershell
+# Make a new Fernet key inside the Airflow container and save it straight into .env (it isn't shown on screen)
+$key = docker compose exec airflow-scheduler python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+Add-Content -Path .env -Value "FERNET_KEY=$($key.Trim())"
+
+# Keep .env (which now holds the key) out of GitHub
+Add-Content -Path ..\.gitignore -Value "airflow/.env"
+
+# Count the saved FERNET_KEY lines without showing the key (should print 1)
+((Get-Content .env) -match "^FERNET_KEY=.{40,}").Count
+
+# Make the web page reachable only from this laptop
+(Get-Content docker-compose.yaml) -replace '"8080:8080"', '"127.0.0.1:8080:8080"' | Set-Content docker-compose.yaml
+Select-String -Path docker-compose.yaml -Pattern "8080:8080"
+
+# Restart Airflow so it picks up the key and the new port setting
+docker compose down
+docker compose up -d
+```
+
+Note: the FERNET_KEY warnings on the first command are expected, because Docker read .env before the key was in it. `docker compose down` stops and removes the containers (the database and the dags/logs folders keep their contents); `docker compose up -d` creates them again and reads docker-compose.yaml and .env fresh.
+
+Result: after the restart, http://localhost:8080 opens and all health checks are green.
+
+---
+
+## 39. Check Airflow's Providers and Save the AWS Login
+The DAG will have 3 tasks, in order: ingest (run ingest_synpuf.py to load CMS files to S3), load Bronze (COPY INTO in Snowflake), and dbt build (FETCH, ADD VERSION, EXECUTE ... 'build'). Airflow talks to AWS and Snowflake through providers, so both were checked first:
+
+```powershell
+# List Airflow's installed providers for Amazon and Snowflake
+docker compose exec airflow-scheduler airflow providers list | Select-String "amazon|snowflake"
+```
+
+Result: apache-airflow-providers-amazon 9.42.0 and apache-airflow-providers-snowflake 6.22.0 are already in the image.
+
+Then the AWS login was saved as an Airflow connection (a named, encrypted login that tasks can use). The claims-dev keys come from the AWS CLI credentials file:
+
+```powershell
+# Open the file that holds your AWS CLI keys (look under [claims])
+code $HOME\.aws\credentials
+```
+
+In the Airflow web page (http://localhost:8080, not the Docker app): Admin (gear icon on the left) > Connections > add (+), then:
+
+| Field | Value |
+|---|---|
+| Connection ID | aws_claims |
+| Connection Type | Amazon Web Services |
+| AWS Access Key ID | aws_access_key_id under [claims] |
+| AWS Secret Access Key | aws_secret_access_key under [claims] |
+| Extra Fields (JSON) | {"region_name": "ap-southeast-2"} |
+
+Save it. The keys are stored encrypted with the Fernet key from step 38.
+
+A quick S3 test from the terminal failed with "NoCredentialsError: Unable to locate credentials": in Airflow 3, connections are meant to be read by DAG tasks, not by one-off commands. This check confirms the connection itself is saved (prints True/False, never the keys):
+
+```powershell
+# Check the aws_claims connection has a key ID and secret saved (prints True/False, not the keys)
+docker compose exec airflow-scheduler python -c "from airflow.utils.session import create_session; from airflow.models import Connection; s = create_session().__enter__(); c = s.query(Connection).filter_by(conn_id='aws_claims').one(); print(c.conn_type, 'key id saved:', bool(c.login), 'secret saved:', bool(c.password), c.extra)"
+```
+
+Result: aws key id saved: True secret saved: True {"region_name": "ap-southeast-2"}.
+
+---
+
+## 40. Test the AWS Connection with a First DAG
+A DAG is a Python file in airflow\dags that describes tasks; Airflow (inside Docker) picks it up by itself, so DAG files are not run with VS Code's Run button (that uses the laptop's Python, which has no Airflow, and gives "ModuleNotFoundError: No module named 'airflow'").
+
+`airflow\dags\test_aws_connection.py` has one task, list_s3_files, that lists the files under raw/ in the bucket through the aws_claims connection. It has no schedule, so it only runs when triggered.
+
+In the Airflow web page: Dags > test_aws_connection (appears within about 5 minutes of saving the file) > Trigger (play button) > Single Run, leave Logical Date, Unpause, Run ID empty and Configuration JSON as {} > Trigger. Then open the run, click list_s3_files and open Logs.
+
+Result: the run succeeded. The log shows "credentials retrieved from login and password" for aws_claims and "Found 9 files under raw/" (the 8 Parquet files plus raw/_manifests/sample_1.json), so Airflow can reach S3 with the aws_claims connection.
+
+---
+
+## 41. Stop Airflow and Save to GitHub
+The generated airflow/config/airflow.cfg can hold Airflow's own secret settings, so it is kept out of GitHub along with .env and logs.
+
+```powershell
+# Stop Airflow's containers (the connection and run history are kept in the database volume)
+docker compose down
+
+# Keep Airflow's generated config file out of GitHub
+Add-Content -Path ..\.gitignore -Value "airflow/config/airflow.cfg"
+
+# Go back to the project folder
+cd ..
+
+# Check what will be saved: airflow/docker-compose.yaml and airflow/dags/ should be listed, but not .env, logs or airflow.cfg
+git status
+
+# Save it all to GitHub
+git add .
+git commit -m "Add Airflow in Docker with AWS connection test DAG"
+git push
+```
+
+---
+
+## Next Steps
+Still to do, in order:
+
+1. **Snowflake connection:** set up key-pair login for Airflow (Snowflake blocks plain password logins from programs), then save it as an Airflow connection and test it with a small DAG.
+2. **Pipeline DAG:** one DAG with 3 tasks in order: ingest (ingest_synpuf.py loads CMS files to S3), load Bronze (COPY INTO in Snowflake), and dbt build (FETCH, ADD VERSION, EXECUTE ... 'build').
+3. **Run it by hand:** trigger the DAG and check all 3 tasks turn green.
+4. **Schedule it:** set a daily schedule, then pause the DAG so it doesn't use Snowflake trial credits (the data is static).
+5. **Save to GitHub:** the pipeline DAG and this guide.
+6. **Data dictionary:** column descriptions in dbt for the Silver and Gold models.
+7. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
+
+---
+
 ## Data Quality Notes
 Known gaps in the source data, found while building Gold (Dec 31, 2026). All counts are from CMS DE-SynPUF sample 1.
 
@@ -972,4 +1176,8 @@ $env:AWS_PROFILE = "claims"
 # For dbt work, use the dbt environment and shortcut instead
 .\.venv-dbt\Scripts\Activate.ps1
 function dbt { python -m dbt.cli.main @args }
+
+# For Airflow: open Docker Desktop first, then start Airflow and open http://localhost:8080
+cd D:\projects\medicare-claims-pipeline\airflow
+docker compose up -d
 ```

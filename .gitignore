@@ -228,3 +228,6 @@ data/
 
 *accessKeys*.csv
 .venv-dbt/
+airflow/logs/
+airflow/.env
+airflow/config/airflow.cfg
