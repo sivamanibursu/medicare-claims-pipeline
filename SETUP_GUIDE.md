@@ -1135,16 +1135,215 @@ git push
 
 ---
 
+## 42. Create a Private Folder for the Snowflake Key
+Snowflake blocks plain password logins from programs, so Airflow will sign in with a key pair. The key folder is outside the repo, so it can't reach GitHub.
+
+```powershell
+# Make a private folder for the Snowflake key
+mkdir "$env:USERPROFILE\Documents\snowflake-keys"
+
+# Check that OpenSSL is available (it comes with Git)
+& "C:\Program Files\Git\usr\bin\openssl.exe" version
+```
+
+Result: folder created; OpenSSL 3.5.9.
+
+---
+
+## 43. Create the Key Pair & Register the Public Key
+Result: key pair created and public key registered; RSA_PUBLIC_KEY_FP shows a SHA256 fingerprint.
+
+Note: "Verify failure" means the two passphrases did not match, so run the command again. In a new terminal, set $openssl and $keys again first.
+
+```powershell
+# Short names for OpenSSL and the key folder
+$openssl = "C:\Program Files\Git\usr\bin\openssl.exe"
+$keys = "$env:USERPROFILE\Documents\snowflake-keys"
+
+# Create the private key (asks for a passphrase, twice)
+& $openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -aes-256-cbc -out "$keys\rsa_key.p8"
+
+# Create the matching public key (asks for the same passphrase)
+& $openssl pkey -in "$keys\rsa_key.p8" -pubout -out "$keys\rsa_key.pub"
+
+# Copy the public key as one line, without the BEGIN/END lines
+(Get-Content "$keys\rsa_key.pub" | Where-Object { $_ -notmatch "PUBLIC KEY" }) -join "" | Set-Clipboard
+```
+
+In a Snowflake worksheet (saved in the project as snowflake\11_airflow_key_pair.sql):
+
+```sql
+USE ROLE ACCOUNTADMIN;
+
+-- Find your username
+SELECT CURRENT_USER();
+
+-- Replace the two placeholders
+ALTER USER <your_username> SET RSA_PUBLIC_KEY='<paste_public_key>';
+
+-- Check it was saved: RSA_PUBLIC_KEY_FP should have a value
+DESC USER <your_username>;
+```
+
+To see only the fingerprint row, run these two together:
+
+```sql
+DESC USER <your_username>;
+SELECT "property", "value" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE "property" = 'RSA_PUBLIC_KEY_FP';
+```
+
+Keep the passphrase and rsa_key.p8 private.
+
+---
+
+## 44. Save the Snowflake Login in Airflow
+Result: snowflake_claims appears in the Connections list.
+
+```powershell
+# Open Docker Desktop first, then start Airflow
+cd D:\projects\medicare-claims-pipeline\airflow
+docker compose up -d
+
+# Copy the encrypted private key, base64 encoded, to the clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\Documents\snowflake-keys\rsa_key.p8")) | Set-Clipboard
+```
+
+In a Snowflake worksheet, get the account identifier:
+
+```sql
+SELECT CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME();
+```
+
+In Airflow (http://localhost:8080): Admin > Connections > add (+).
+
+| Field | Value |
+|---|---|
+| Connection ID | snowflake_claims |
+| Connection Type | Snowflake |
+| Login | SIVAMANI |
+| Password | the key passphrase |
+| Account | result of the account query |
+| Warehouse | CLAIMS_WH |
+| Database | CLAIMS_DB |
+| Role | ACCOUNTADMIN |
+| Private key (Text) | the base64 private key |
+
+Leave Schema, Region, the proxy boxes and all other fields empty. Extra Fields JSON is filled from these boxes, so nothing needs typing there.
+
+---
+
+## 45. Test the Snowflake Connection with a DAG
+Result: the run succeeded (check_snowflake green), so Airflow can sign in to Snowflake.
+
+`airflow\dags\test_snowflake_connection.py` has one task, check_snowflake, that signs in through snowflake_claims and prints the user, role, warehouse and database. It has no schedule, so it only runs when triggered.
+
+In the Airflow web page: Dags > test_snowflake_connection > Trigger > Single Run > Trigger. Then open the run, click check_snowflake and open Logs.
+
+---
+
+## 46. Save the Snowflake Connection Test to GitHub
+Result: git status shows a clean working tree.
+
+```powershell
+# Go to the project folder
+cd D:\projects\medicare-claims-pipeline
+
+# Check what will be saved: no key files or .env should be listed
+git status
+
+# Commit and push
+git add .
+git commit -m "Add Snowflake key-pair setup and connection test DAG"
+git push
+```
+
+---
+
+## 47. Add Polars to the Airflow Image
+The ingestion script needs Polars, which the Airflow image doesn't include ("ModuleNotFoundError: No module named 'polars'"), so a small custom image is built.
+
+Result: the image built and the worker has Polars 2.2.0.
+
+```powershell
+# Go to the Airflow folder
+cd D:\projects\medicare-claims-pipeline\airflow
+
+# Create a Dockerfile that adds Polars to the Airflow image
+Set-Content -Path Dockerfile -Encoding ascii -Value "FROM apache/airflow:3.4.1", "RUN pip install --no-cache-dir polars"
+
+# Give the custom image its own name
+Add-Content -Path .env -Value "`nAIRFLOW_IMAGE_NAME=claims-airflow:3.4.1"
+
+# Tell Docker Compose to build from the Dockerfile
+(Get-Content docker-compose.yaml) -replace '# build: \.', 'build: .' | Set-Content docker-compose.yaml
+
+# Build the image, then restart Airflow with it
+docker compose build
+docker compose up -d
+
+# Confirm Polars is there
+docker compose exec airflow-worker python -c "import polars; print(polars.__version__)"
+```
+
+---
+
+## 48. Add the Three-Task Pipeline DAG
+`airflow\dags\claims_pipeline.py` runs ingest, load_bronze and dbt_build in order. It reuses the functions in ingest_synpuf.py, uploads only files missing from S3, and has no schedule yet.
+
+Result: ingest, load_bronze and dbt_build succeeded, and the Bronze row counts were unchanged (no duplicate loads).
+
+```powershell
+# Go to the Airflow folder
+cd D:\projects\medicare-claims-pipeline\airflow
+
+# Let the containers see the ingestion folder (run once)
+(Get-Content docker-compose.yaml) | ForEach-Object { $_; if ($_ -match '/dags:/opt/airflow/dags') { $_ -replace '\$\{AIRFLOW_PROJ_DIR:-\.\}/dags:/opt/airflow/dags', '../ingestion:/opt/airflow/ingestion' } } | Set-Content docker-compose.yaml
+Select-String -Path docker-compose.yaml -Pattern "ingestion"
+
+# Restart Airflow and check the script is visible
+docker compose up -d
+docker compose exec airflow-worker ls /opt/airflow/ingestion
+```
+
+In Airflow: Dags > claims_pipeline > Trigger > Single Run > Trigger.
+
+After the run, check the Bronze row counts with snowflake\12_bronze_row_counts.sql:
+
+```sql
+SELECT table_name, row_count
+FROM CLAIMS_DB.INFORMATION_SCHEMA.TABLES
+WHERE table_schema = 'BRONZE'
+ORDER BY table_name;
+```
+
+---
+
+## 49. Schedule the Pipeline & Save to GitHub
+claims_pipeline.py now has schedule="@daily". Keep the DAG paused (toggle off) so it doesn't use Snowflake trial credits, as the data is static.
+
+Status: not yet confirmed.
+
+```powershell
+# Go to the project folder
+cd D:\projects\medicare-claims-pipeline
+
+# Check what will be saved: no key files or .env should be listed
+git status
+
+# Commit and push
+git add .
+git commit -m "Add claims pipeline DAG with daily schedule"
+git push
+```
+
+---
+
 ## Next Steps
 Still to do, in order:
 
-1. **Snowflake connection:** set up key-pair login for Airflow (Snowflake blocks plain password logins from programs), then save it as an Airflow connection and test it with a small DAG.
-2. **Pipeline DAG:** one DAG with 3 tasks in order: ingest (ingest_synpuf.py loads CMS files to S3), load Bronze (COPY INTO in Snowflake), and dbt build (FETCH, ADD VERSION, EXECUTE ... 'build').
-3. **Run it by hand:** trigger the DAG and check all 3 tasks turn green.
-4. **Schedule it:** set a daily schedule, then pause the DAG so it doesn't use Snowflake trial credits (the data is static).
-5. **Save to GitHub:** the pipeline DAG and this guide.
-6. **Data dictionary:** column descriptions in dbt for the Silver and Gold models.
-7. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
+1. **Data dictionary:** column descriptions in dbt for the Silver and Gold models.
+2. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
 
 ---
 
