@@ -35,6 +35,8 @@ A Streamlit web app (`assistant/app.py`) grounded in dbt's Gold layer metadata (
 - Enforces `SELECT`/`WITH`-only guardrails, blocks multi-statement or write/DDL queries, and caps output rows (`LIMIT 500`)
 - Executes validated queries against `CLAIMS_DB.GOLD` and renders interactive result tables and bar charts
 
+![CMS Medicare Claims SQL Assistant](docs/assistant_demo.png)
+
 ```powershell
 docker build -t medicare-sql-assistant -f assistant/Dockerfile .
 docker run --rm -p 8501:8501 --env-file assistant/.env medicare-sql-assistant
@@ -83,6 +85,7 @@ Quality is checked with 41 dbt tests (not null, unique, accepted values, relatio
 | `claims_dbt/` | dbt models, seeds and tests |
 | `airflow/` | Docker setup and DAGs |
 | `assistant/` | Streamlit text-to-SQL app, dbt YAML schema loader, SQL guardrails and Dockerfile |
+| `docs/` | Application and demo screenshots |
 
 ## Setup
 
