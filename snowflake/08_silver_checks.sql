@@ -60,3 +60,7 @@ SELECT COUNT(*) AS prescriptions FROM CLAIMS_DB.SILVER.STG_RX;
 
 -- A few rows with the new column names
 SELECT * FROM CLAIMS_DB.SILVER.STG_RX LIMIT 10;
+
+--ICD-9 Diagnosis Lookup Seed (verify 29 rows loaded and leading zeros like '0389' preserved)
+SELECT COUNT(*) AS lookup_codes FROM CLAIMS_DB.SILVER.ICD9_DIAGNOSIS_LOOKUP;
+SELECT * FROM CLAIMS_DB.SILVER.ICD9_DIAGNOSIS_LOOKUP WHERE icd9_code = '0389';

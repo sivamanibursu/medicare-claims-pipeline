@@ -1,4 +1,4 @@
-﻿-- 09_gold_checks.sql
+-- 09_gold_checks.sql
 -- Checks for the Gold tables: row counts against Silver, plus one look at each table's results.
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE CLAIMS_WH;
@@ -60,11 +60,6 @@ ORDER BY chronic_condition_count;
 -- 5. agg_top_diagnoses
 -- ============================================================
 
--- Verify the ICD-9 seed loaded and kept leading zeros (e.g. '0389')
-SELECT *
-FROM CLAIMS_DB.PUBLIC.ICD9_DIAGNOSIS_LOOKUP
-WHERE icd9_code = '0389';
-
 -- The 10 costliest diagnosis codes in 2009 with disease names and categories
 SELECT diagnosis_rank,
        primary_diagnosis_code,
@@ -96,4 +91,3 @@ LIMIT 15;
 SELECT service_year, service_type, record_count, total_paid, pct_of_year_total
 FROM CLAIMS_DB.GOLD.AGG_SPENDING_BY_SERVICE
 ORDER BY service_year, total_paid DESC;
-
