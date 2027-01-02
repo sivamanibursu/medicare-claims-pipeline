@@ -1,0 +1,30 @@
+﻿icd9_code,diagnosis_description,diagnosis_category
+4019,Unspecified essential hypertension,Circulatory System
+4011,Benign essential hypertension,Circulatory System
+25000,Diabetes mellitus without mention of complication (Type II or unspecified),Endocrine & Metabolic
+25002,Diabetes mellitus without mention of complication (Type II uncontrolled),Endocrine & Metabolic
+2724,Other and unspecified hyperlipidemia,Endocrine & Metabolic
+2720,Pure hypercholesterolemia,Endocrine & Metabolic
+4280,Congestive heart failure unspecified,Circulatory System
+42731,Atrial fibrillation,Circulatory System
+41401,Coronary atherosclerosis of native coronary artery,Circulatory System
+41400,Coronary atherosclerosis of unspecified type of vessel,Circulatory System
+41071,Subendocardial infarction initial episode of care,Circulatory System
+486,Pneumonia organism unspecified,Respiratory System
+496,Chronic airway obstruction not elsewhere classified (COPD),Respiratory System
+49121,Obstructive chronic bronchitis with acute exacerbation,Respiratory System
+5990,Urinary tract infection site not specified,Genitourinary System
+5859,Chronic kidney disease unspecified,Genitourinary System
+5849,Acute kidney failure unspecified,Genitourinary System
+0389,Unspecified septicemia,Infectious & Parasitic
+2859,Anemia unspecified,Blood & Blood-Forming Organs
+2449,Unspecified acquired hypothyroidism,Endocrine & Metabolic
+78650,Chest pain unspecified,Symptoms & Ill-Defined Conditions
+7802,Syncope and collapse,Symptoms & Ill-Defined Conditions
+78079,Other malaise and fatigue,Symptoms & Ill-Defined Conditions
+71590,Osteoarthrosis unspecified whether generalized or localized,Musculoskeletal System
+7242,Lumbago (low back pain),Musculoskeletal System
+V5861,Long-term (current) use of anticoagulants,Health Status & Aftercare
+V5869,Long-term (current) use of other medications,Health Status & Aftercare
+V5789,Other specified rehabilitation procedure,Health Status & Aftercare
+V700,Routine general medical examination at a health care facility,Health Status & Aftercare

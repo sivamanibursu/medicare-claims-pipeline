@@ -1,18 +1,35 @@
--- Gold summary: one row per primary diagnosis code per year, with how many claims and people it covers and what it cost.
--- diagnosis_rank ranks codes by total paid within each year, so "top 10" is just: where diagnosis_rank <= 10.
-{{ config(materialized='table', schema='gold') }}
+﻿{{ config(materialized='table', schema='gold') }}
+
+with ranked_diagnoses as (
+    select
+        claim_year || '-' || primary_diagnosis_code as diagnosis_year_key,
+        claim_year,
+        primary_diagnosis_code,
+        count(*) as claim_count,
+        count(distinct beneficiary_id) as beneficiary_count,
+        sum(paid_amount) as total_paid,
+        round(avg(paid_amount), 2) as avg_paid_per_claim,
+        row_number() over (
+            partition by claim_year
+            order by sum(paid_amount) desc
+        ) as diagnosis_rank
+    from {{ ref('fct_claims') }}
+    where claim_year is not null
+      and primary_diagnosis_code is not null
+    group by claim_year, primary_diagnosis_code
+)
 
 select
-    claim_year || '-' || primary_diagnosis_code       as diagnosis_year_key,
-    claim_year,
-    primary_diagnosis_code,
-    count(*)                                          as claim_count,
-    count(distinct beneficiary_id)                    as beneficiary_count,
-    sum(paid_amount)                                  as total_paid,
-    round(avg(paid_amount), 2)                        as avg_paid_per_claim,
-    rank() over (partition by claim_year order by sum(paid_amount) desc) as diagnosis_rank
-from {{ ref('fct_claims') }}
--- claims with no diagnosis code, or no readable start date, can't be placed on a code and year, so they're left out
-where primary_diagnosis_code is not null
-  and claim_year is not null
-group by claim_year, primary_diagnosis_code
+    r.diagnosis_year_key,
+    r.claim_year,
+    r.primary_diagnosis_code,
+    coalesce(d.diagnosis_description, 'Unmapped ICD-9 (' || r.primary_diagnosis_code || ')') as diagnosis_description,
+    coalesce(d.diagnosis_category, 'Other / Unmapped') as diagnosis_category,
+    r.claim_count,
+    r.beneficiary_count,
+    r.total_paid,
+    r.avg_paid_per_claim,
+    r.diagnosis_rank
+from ranked_diagnoses r
+left join {{ ref('icd9_diagnosis_lookup') }} d
+    on trim(r.primary_diagnosis_code) = d.icd9_code

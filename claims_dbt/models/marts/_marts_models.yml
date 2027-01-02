@@ -1,4 +1,4 @@
-# Descriptions and tests for the Gold (marts) models.
+﻿# Descriptions and tests for the Gold (marts) models.
 version: 2
 models:
   - name: dim_beneficiary
@@ -167,7 +167,7 @@ models:
       - name: total_paid
         description: Inpatient, outpatient, carrier and plan-paid drug amounts added together
   - name: agg_top_diagnoses
-    description: One row per primary diagnosis code per year, ranked by payments
+    description: One row per primary diagnosis code per year, ranked by payments and enriched with ICD-9 disease names
     columns:
       - name: diagnosis_year_key
         description: Claim year and diagnosis code joined by a hyphen
@@ -178,6 +178,14 @@ models:
         description: Year the claim started
       - name: primary_diagnosis_code
         description: First ICD-9 diagnosis code on the claim
+      - name: diagnosis_description
+        description: Human-readable clinical description mapped from icd9_diagnosis_lookup
+        tests:
+          - not_null
+      - name: diagnosis_category
+        description: Clinical body system category mapped from icd9_diagnosis_lookup
+        tests:
+          - not_null
       - name: claim_count
         description: Number of claim records
       - name: beneficiary_count

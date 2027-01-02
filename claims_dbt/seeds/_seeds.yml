@@ -1,0 +1,22 @@
+﻿version: 2
+
+seeds:
+  - name: icd9_diagnosis_lookup
+    description: Reference mapping from decimal-free CMS ICD-9-CM diagnosis codes to clinical descriptions and categories.
+    config:
+      column_types:
+        icd9_code: varchar(10)
+        diagnosis_description: varchar(255)
+        diagnosis_category: varchar(100)
+    columns:
+      - name: icd9_code
+        description: ICD-9-CM diagnosis code without decimal point (matches CMS DE-SynPUF format)
+        tests:
+          - not_null
+          - unique
+      - name: diagnosis_description
+        description: Human-readable clinical description of the diagnosis
+        tests:
+          - not_null
+      - name: diagnosis_category
+        description: High-level clinical body system or ICD-9 chapter
