@@ -1396,7 +1396,7 @@ git push
 ## Next Steps
 Still to do:
 
-1. **Text-to-SQL assistant:** ask a question in plain English and get a SQL query and its results from the Gold tables. It should allow only SELECT queries and use a read-only Snowflake role. Not built yet.
+1. **Deploy Assistant to Streamlit Community Cloud:** Push the repository to GitHub (`assistant/app.py` and `assistant/requirements.txt`), sign in at https://streamlit.io, select `medicare-claims-pipeline`, set the main file path to `assistant/app.py`, and add the variables from `assistant/.env.example` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`) under **App Settings -> Secrets** in TOML format.
 
 ---
 

@@ -37,6 +37,8 @@ A Streamlit web app (`assistant/app.py`) grounded in dbt's Gold layer metadata (
 
 ![CMS Medicare Claims SQL Assistant](docs/assistant_demo.png)
 
+![CMS Medicare Claims SQL Assistant — Results and Chart](docs/assistant_results.png)
+
 ```powershell
 docker build -t medicare-sql-assistant -f assistant/Dockerfile .
 docker run --rm -p 8501:8501 --env-file assistant/.env medicare-sql-assistant
