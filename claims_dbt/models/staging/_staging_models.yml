@@ -1,72 +1,423 @@
+# Descriptions and tests for the Silver staging models.
 version: 2
-
-# Tests for the Silver staging models.
-# dbt turns each test into a query that looks for bad rows; a test passes when it finds none.
-
 models:
   - name: stg_beneficiary
+    description: One row per beneficiary per year
     columns:
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
       - name: coverage_year
+        description: Year of the beneficiary summary record (2008, 2009 or 2010)
         tests:
           - not_null
           - accepted_values:
-              values: [2008, 2009, 2010]
+              values:
+                - 2008
+                - 2009
+                - 2010
               quote: false
-
+      - name: birth_date
+        description: Date of birth
+      - name: death_date
+        description: Date of death; empty if none recorded
+      - name: sex_code
+        description: 1 = Male, 2 = Female
+      - name: race_code
+        description: 1 = White, 2 = Black, 3 = Other, 5 = Hispanic
+      - name: esrd_flag
+        description: Y if the beneficiary has end-stage renal disease
+      - name: state_code
+        description: CMS (SSA) state code
+      - name: county_code
+        description: CMS county code within the state
+      - name: part_a_coverage_months
+        description: Months of Part A (hospital) coverage in the year
+      - name: part_b_coverage_months
+        description: Months of Part B (medical) coverage in the year
+      - name: hmo_coverage_months
+        description: Months of HMO coverage in the year
+      - name: part_d_coverage_months
+        description: Months of Part D (drug) coverage in the year
+      - name: has_alzheimers
+        description: True if flagged with Alzheimer's disease or related dementia that year
+      - name: has_heart_failure
+        description: True if flagged with heart failure that year
+      - name: has_kidney_disease
+        description: True if flagged with chronic kidney disease that year
+      - name: has_cancer
+        description: True if flagged with cancer that year
+      - name: has_copd
+        description: True if flagged with COPD that year
+      - name: has_depression
+        description: True if flagged with depression that year
+      - name: has_diabetes
+        description: True if flagged with diabetes that year
+      - name: has_ischemic_heart_disease
+        description: True if flagged with ischemic heart disease that year
+      - name: has_osteoporosis
+        description: True if flagged with osteoporosis that year
+      - name: has_arthritis
+        description: True if flagged with rheumatoid arthritis or osteoarthritis that year
+      - name: has_stroke
+        description: True if flagged with stroke or transient ischemic attack that year
+      - name: inpatient_medicare_paid
+        description: Yearly Medicare payments for inpatient care
+      - name: inpatient_beneficiary_paid
+        description: Yearly patient responsibility for inpatient care
+      - name: inpatient_primary_payer_paid
+        description: Yearly primary payer payments for inpatient care
+      - name: outpatient_medicare_paid
+        description: Yearly Medicare payments for outpatient care
+      - name: outpatient_beneficiary_paid
+        description: Yearly patient responsibility for outpatient care
+      - name: outpatient_primary_payer_paid
+        description: Yearly primary payer payments for outpatient care
+      - name: carrier_medicare_paid
+        description: Yearly Medicare payments for carrier (doctor and supplier) care
+      - name: carrier_beneficiary_paid
+        description: Yearly patient responsibility for carrier (doctor and supplier) care
+      - name: carrier_primary_payer_paid
+        description: Yearly primary payer payments for carrier (doctor and supplier) care
+      - name: source_file
+        description: Name of the CMS CSV file the row came from
   - name: stg_inpatient
+    description: One row per inpatient claim segment (hospital stays)
     columns:
-      - name: claim_id
-        tests:
-          - not_null
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
           - relationships:
               to: ref('stg_beneficiary')
               field: beneficiary_id
-
+      - name: claim_id
+        description: CMS claim ID
+        tests:
+          - not_null
+      - name: claim_segment
+        description: Segment number of the claim record
+      - name: claim_start_date
+        description: Date the claim's service period started
+      - name: claim_end_date
+        description: Date the claim's service period ended
+      - name: admission_date
+        description: Date of admission
+      - name: discharge_date
+        description: Date of discharge
+      - name: provider_id
+        description: ID of the provider institution
+      - name: attending_physician_npi
+        description: NPI of the attending physician
+      - name: operating_physician_npi
+        description: NPI of the operating physician
+      - name: other_physician_npi
+        description: NPI of another physician on the claim
+      - name: drg_code
+        description: Diagnosis Related Group code of the stay
+      - name: admitting_diagnosis_code
+        description: ICD-9 diagnosis code recorded at admission
+      - name: utilization_days
+        description: Covered days counted for the stay
+      - name: claim_paid_amount
+        description: Amount Medicare paid on the claim
+      - name: primary_payer_paid_amount
+        description: Amount paid by a primary payer other than Medicare
+      - name: pass_through_per_diem_amount
+        description: Pass-through amount per day
+      - name: beneficiary_deductible_amount
+        description: Deductible the patient was responsible for
+      - name: beneficiary_coinsurance_amount
+        description: Coinsurance the patient was responsible for
+      - name: beneficiary_blood_deductible_amount
+        description: Blood deductible the patient was responsible for
+      - name: diagnosis_code_1
+        description: ICD-9 diagnosis code, position 1
+      - name: diagnosis_code_2
+        description: ICD-9 diagnosis code, position 2
+      - name: diagnosis_code_3
+        description: ICD-9 diagnosis code, position 3
+      - name: diagnosis_code_4
+        description: ICD-9 diagnosis code, position 4
+      - name: diagnosis_code_5
+        description: ICD-9 diagnosis code, position 5
+      - name: diagnosis_code_6
+        description: ICD-9 diagnosis code, position 6
+      - name: diagnosis_code_7
+        description: ICD-9 diagnosis code, position 7
+      - name: diagnosis_code_8
+        description: ICD-9 diagnosis code, position 8
+      - name: diagnosis_code_9
+        description: ICD-9 diagnosis code, position 9
+      - name: diagnosis_code_10
+        description: ICD-9 diagnosis code, position 10
+      - name: procedure_code_1
+        description: ICD-9 procedure code, position 1
+      - name: procedure_code_2
+        description: ICD-9 procedure code, position 2
+      - name: procedure_code_3
+        description: ICD-9 procedure code, position 3
+      - name: procedure_code_4
+        description: ICD-9 procedure code, position 4
+      - name: procedure_code_5
+        description: ICD-9 procedure code, position 5
+      - name: procedure_code_6
+        description: ICD-9 procedure code, position 6
+      - name: source_file
+        description: Name of the CMS CSV file the row came from
   - name: stg_outpatient
+    description: One row per outpatient claim segment (hospital outpatient visits)
     columns:
-      - name: claim_id
-        tests:
-          - not_null
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
           - relationships:
               to: ref('stg_beneficiary')
               field: beneficiary_id
-
-  - name: stg_carrier
-    columns:
       - name: claim_id
+        description: CMS claim ID
+        tests:
+          - not_null
+      - name: claim_segment
+        description: Segment number of the claim record
+      - name: claim_start_date
+        description: Date the claim's service period started
+      - name: claim_end_date
+        description: Date the claim's service period ended
+      - name: provider_id
+        description: ID of the provider institution
+      - name: attending_physician_npi
+        description: NPI of the attending physician
+      - name: operating_physician_npi
+        description: NPI of the operating physician
+      - name: other_physician_npi
+        description: NPI of another physician on the claim
+      - name: admitting_diagnosis_code
+        description: ICD-9 diagnosis code recorded at admission
+      - name: claim_paid_amount
+        description: Amount Medicare paid on the claim
+      - name: primary_payer_paid_amount
+        description: Amount paid by a primary payer other than Medicare
+      - name: beneficiary_deductible_amount
+        description: Deductible the patient was responsible for
+      - name: beneficiary_coinsurance_amount
+        description: Coinsurance the patient was responsible for
+      - name: beneficiary_blood_deductible_amount
+        description: Blood deductible the patient was responsible for
+      - name: diagnosis_code_1
+        description: ICD-9 diagnosis code, position 1
+      - name: diagnosis_code_2
+        description: ICD-9 diagnosis code, position 2
+      - name: diagnosis_code_3
+        description: ICD-9 diagnosis code, position 3
+      - name: diagnosis_code_4
+        description: ICD-9 diagnosis code, position 4
+      - name: diagnosis_code_5
+        description: ICD-9 diagnosis code, position 5
+      - name: diagnosis_code_6
+        description: ICD-9 diagnosis code, position 6
+      - name: diagnosis_code_7
+        description: ICD-9 diagnosis code, position 7
+      - name: diagnosis_code_8
+        description: ICD-9 diagnosis code, position 8
+      - name: diagnosis_code_9
+        description: ICD-9 diagnosis code, position 9
+      - name: diagnosis_code_10
+        description: ICD-9 diagnosis code, position 10
+      - name: procedure_code_1
+        description: ICD-9 procedure code, position 1
+      - name: procedure_code_2
+        description: ICD-9 procedure code, position 2
+      - name: procedure_code_3
+        description: ICD-9 procedure code, position 3
+      - name: procedure_code_4
+        description: ICD-9 procedure code, position 4
+      - name: procedure_code_5
+        description: ICD-9 procedure code, position 5
+      - name: procedure_code_6
+        description: ICD-9 procedure code, position 6
+      - name: hcpcs_code_1
+        description: HCPCS code of a billed service, position 1
+      - name: hcpcs_code_2
+        description: HCPCS code of a billed service, position 2
+      - name: hcpcs_code_3
+        description: HCPCS code of a billed service, position 3
+      - name: hcpcs_code_4
+        description: HCPCS code of a billed service, position 4
+      - name: hcpcs_code_5
+        description: HCPCS code of a billed service, position 5
+      - name: hcpcs_code_6
+        description: HCPCS code of a billed service, position 6
+      - name: hcpcs_code_7
+        description: HCPCS code of a billed service, position 7
+      - name: hcpcs_code_8
+        description: HCPCS code of a billed service, position 8
+      - name: hcpcs_code_9
+        description: HCPCS code of a billed service, position 9
+      - name: hcpcs_code_10
+        description: HCPCS code of a billed service, position 10
+      - name: hcpcs_code_11
+        description: HCPCS code of a billed service, position 11
+      - name: hcpcs_code_12
+        description: HCPCS code of a billed service, position 12
+      - name: hcpcs_code_13
+        description: HCPCS code of a billed service, position 13
+      - name: hcpcs_code_14
+        description: HCPCS code of a billed service, position 14
+      - name: hcpcs_code_15
+        description: HCPCS code of a billed service, position 15
+      - name: hcpcs_code_16
+        description: HCPCS code of a billed service, position 16
+      - name: hcpcs_code_17
+        description: HCPCS code of a billed service, position 17
+      - name: hcpcs_code_18
+        description: HCPCS code of a billed service, position 18
+      - name: hcpcs_code_19
+        description: HCPCS code of a billed service, position 19
+      - name: hcpcs_code_20
+        description: HCPCS code of a billed service, position 20
+      - name: hcpcs_code_21
+        description: HCPCS code of a billed service, position 21
+      - name: hcpcs_code_22
+        description: HCPCS code of a billed service, position 22
+      - name: hcpcs_code_23
+        description: HCPCS code of a billed service, position 23
+      - name: hcpcs_code_24
+        description: HCPCS code of a billed service, position 24
+      - name: hcpcs_code_25
+        description: HCPCS code of a billed service, position 25
+      - name: hcpcs_code_26
+        description: HCPCS code of a billed service, position 26
+      - name: hcpcs_code_27
+        description: HCPCS code of a billed service, position 27
+      - name: hcpcs_code_28
+        description: HCPCS code of a billed service, position 28
+      - name: hcpcs_code_29
+        description: HCPCS code of a billed service, position 29
+      - name: hcpcs_code_30
+        description: HCPCS code of a billed service, position 30
+      - name: hcpcs_code_31
+        description: HCPCS code of a billed service, position 31
+      - name: hcpcs_code_32
+        description: HCPCS code of a billed service, position 32
+      - name: hcpcs_code_33
+        description: HCPCS code of a billed service, position 33
+      - name: hcpcs_code_34
+        description: HCPCS code of a billed service, position 34
+      - name: hcpcs_code_35
+        description: HCPCS code of a billed service, position 35
+      - name: hcpcs_code_36
+        description: HCPCS code of a billed service, position 36
+      - name: hcpcs_code_37
+        description: HCPCS code of a billed service, position 37
+      - name: hcpcs_code_38
+        description: HCPCS code of a billed service, position 38
+      - name: hcpcs_code_39
+        description: HCPCS code of a billed service, position 39
+      - name: hcpcs_code_40
+        description: HCPCS code of a billed service, position 40
+      - name: hcpcs_code_41
+        description: HCPCS code of a billed service, position 41
+      - name: hcpcs_code_42
+        description: HCPCS code of a billed service, position 42
+      - name: hcpcs_code_43
+        description: HCPCS code of a billed service, position 43
+      - name: hcpcs_code_44
+        description: HCPCS code of a billed service, position 44
+      - name: hcpcs_code_45
+        description: HCPCS code of a billed service, position 45
+      - name: source_file
+        description: Name of the CMS CSV file the row came from
+  - name: stg_carrier
+    description: One row per carrier claim line (doctor and supplier services)
+    columns:
+      - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_beneficiary')
+              field: beneficiary_id
+      - name: claim_id
+        description: CMS claim ID
         tests:
           - not_null
       - name: line_number
+        description: Position of the line on the claim (1 to 13)
         tests:
           - not_null
+      - name: claim_start_date
+        description: Date the claim's service period started
+      - name: claim_end_date
+        description: Date the claim's service period ended
+      - name: claim_diagnosis_code_1
+        description: ICD-9 claim-level diagnosis code, position 1
+      - name: claim_diagnosis_code_2
+        description: ICD-9 claim-level diagnosis code, position 2
+      - name: claim_diagnosis_code_3
+        description: ICD-9 claim-level diagnosis code, position 3
+      - name: claim_diagnosis_code_4
+        description: ICD-9 claim-level diagnosis code, position 4
+      - name: claim_diagnosis_code_5
+        description: ICD-9 claim-level diagnosis code, position 5
+      - name: claim_diagnosis_code_6
+        description: ICD-9 claim-level diagnosis code, position 6
+      - name: claim_diagnosis_code_7
+        description: ICD-9 claim-level diagnosis code, position 7
+      - name: claim_diagnosis_code_8
+        description: ICD-9 claim-level diagnosis code, position 8
+      - name: performing_physician_npi
+        description: NPI of the physician who performed the service
+      - name: provider_tax_number
+        description: Provider tax number
       - name: hcpcs_code
+        description: HCPCS code of the billed service
         tests:
           - not_null
+      - name: line_diagnosis_code
+        description: ICD-9 diagnosis code for this line
+      - name: line_processing_code
+        description: CMS processing indicator for the line
+      - name: line_paid_amount
+        description: Amount Medicare paid on the line
+      - name: line_deductible_amount
+        description: Part B deductible on the line
+      - name: line_primary_payer_paid_amount
+        description: Primary payer payment on the line
+      - name: line_coinsurance_amount
+        description: Coinsurance on the line
+      - name: line_allowed_amount
+        description: Allowed charge for the line
+      - name: source_file
+        description: Name of the CMS CSV file the row came from
+  - name: stg_rx
+    description: One row per filled prescription
+    columns:
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
           - relationships:
               to: ref('stg_beneficiary')
               field: beneficiary_id
-
-  - name: stg_rx
-    columns:
       - name: prescription_event_id
+        description: ID of the prescription drug event (one filled prescription)
         tests:
           - not_null
           - unique
-      - name: beneficiary_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('stg_beneficiary')
-              field: beneficiary_id
+      - name: fill_date
+        description: Date the prescription was filled
+      - name: drug_ndc_code
+        description: National Drug Code of the product
+      - name: quantity_dispensed
+        description: Quantity of the drug dispensed
+      - name: days_supply
+        description: Number of days the fill covers
+      - name: patient_paid_amount
+        description: Amount the patient paid for the fill
+      - name: total_drug_cost
+        description: Full cost of the fill
+      - name: source_file
+        description: Name of the CMS CSV file the row came from

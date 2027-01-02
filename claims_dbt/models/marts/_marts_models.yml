@@ -1,67 +1,219 @@
+# Descriptions and tests for the Gold (marts) models.
 version: 2
-
-# Tests for the Gold (marts) models.
-
 models:
   - name: dim_beneficiary
+    description: One row per beneficiary per year with labels, age and chronic conditions
     columns:
       - name: beneficiary_year_key
+        description: beneficiary_id and coverage year joined by a hyphen
         tests:
           - not_null
           - unique
+      - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
+      - name: coverage_year
+        description: Year of the beneficiary summary record (2008, 2009 or 2010)
+      - name: birth_date
+        description: Date of birth
+      - name: death_date
+        description: Date of death; empty if none recorded
+      - name: age_at_year_end
+        description: Age on 31 December of the coverage year, counted by calendar year
       - name: sex
+        description: Male, Female or Unknown
         tests:
           - accepted_values:
-              values: ['Male', 'Female']
+              values:
+                - Male
+                - Female
+      - name: race
+        description: White, Black, Other, Hispanic or Unknown
+      - name: state_code
+        description: CMS (SSA) state code
+      - name: county_code
+        description: CMS county code within the state
+      - name: has_esrd
+        description: True if the beneficiary has end-stage renal disease
+      - name: part_a_coverage_months
+        description: Months of Part A (hospital) coverage in the year
+      - name: part_b_coverage_months
+        description: Months of Part B (medical) coverage in the year
+      - name: part_d_coverage_months
+        description: Months of Part D (drug) coverage in the year
+      - name: has_alzheimers
+        description: True if flagged with Alzheimer's disease or related dementia that year
+      - name: has_heart_failure
+        description: True if flagged with heart failure that year
+      - name: has_kidney_disease
+        description: True if flagged with chronic kidney disease that year
+      - name: has_cancer
+        description: True if flagged with cancer that year
+      - name: has_copd
+        description: True if flagged with COPD that year
+      - name: has_depression
+        description: True if flagged with depression that year
+      - name: has_diabetes
+        description: True if flagged with diabetes that year
+      - name: has_ischemic_heart_disease
+        description: True if flagged with ischemic heart disease that year
+      - name: has_osteoporosis
+        description: True if flagged with osteoporosis that year
+      - name: has_arthritis
+        description: True if flagged with rheumatoid arthritis or osteoarthritis that year
+      - name: has_stroke
+        description: True if flagged with stroke or transient ischemic attack that year
       - name: chronic_condition_count
+        description: Number of the 11 chronic conditions flagged that year (0 to 11)
         tests:
           - not_null
-
   - name: fct_claims
+    description: One row per medical claim record across inpatient, outpatient and carrier
     columns:
       - name: claim_key
+        description: 'Unique row key: claim type, claim ID and segment'
         tests:
           - not_null
           - unique
       - name: claim_type
+        description: inpatient, outpatient or carrier
         tests:
           - accepted_values:
-              values: ['inpatient', 'outpatient', 'carrier']
+              values:
+                - inpatient
+                - outpatient
+                - carrier
+      - name: claim_id
+        description: CMS claim ID
+      - name: claim_segment
+        description: Segment number; always 1 for carrier claims
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
-
+      - name: beneficiary_year_key
+        description: beneficiary_id and claim start year; joins to dim_beneficiary
+      - name: claim_start_date
+        description: Start date of the claim; inpatient falls back to the admission date
+      - name: claim_end_date
+        description: End date of the claim; inpatient falls back to the discharge date
+      - name: claim_year
+        description: Year the claim started
+      - name: primary_diagnosis_code
+        description: First ICD-9 diagnosis code on the claim
+      - name: paid_amount
+        description: Amount Medicare paid; carrier lines are summed to the claim
   - name: fct_prescriptions
+    description: One row per filled prescription with who paid what
     columns:
       - name: prescription_event_id
+        description: ID of the prescription drug event (one filled prescription)
         tests:
           - not_null
           - unique
       - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
         tests:
           - not_null
-
+      - name: beneficiary_year_key
+        description: beneficiary_id and fill year; joins to dim_beneficiary
+      - name: fill_date
+        description: Date the prescription was filled
+      - name: fill_year
+        description: Year the prescription was filled
+      - name: drug_ndc_code
+        description: National Drug Code of the product
+      - name: quantity_dispensed
+        description: Quantity of the drug dispensed
+      - name: days_supply
+        description: Number of days the fill covers
+      - name: total_drug_cost
+        description: Full cost of the fill
+      - name: patient_paid_amount
+        description: Amount the patient paid for the fill
+      - name: plan_paid_amount
+        description: total_drug_cost minus patient_paid_amount
   - name: agg_patient_yearly_cost
+    description: One row per beneficiary per year with medical and drug spending
     columns:
       - name: beneficiary_year_key
+        description: beneficiary_id and coverage year joined by a hyphen
         tests:
           - not_null
           - unique
-
+      - name: beneficiary_id
+        description: Synthetic beneficiary (patient) ID from CMS
+      - name: coverage_year
+        description: Year of the beneficiary summary record (2008, 2009 or 2010)
+      - name: age_at_year_end
+        description: Age on 31 December of the coverage year, counted by calendar year
+      - name: sex
+        description: Male, Female or Unknown
+      - name: chronic_condition_count
+        description: Number of the 11 chronic conditions flagged that year (0 to 11)
+      - name: claim_count
+        description: Medical claim records for the person that year
+      - name: inpatient_paid
+        description: Medicare payments on inpatient claims
+      - name: outpatient_paid
+        description: Medicare payments on outpatient claims
+      - name: carrier_paid
+        description: Medicare payments on carrier claims
+      - name: prescription_count
+        description: Prescriptions filled that year
+      - name: drug_plan_paid
+        description: Drug cost paid by the plan
+      - name: drug_patient_paid
+        description: Drug cost paid by the patient
+      - name: total_paid
+        description: Inpatient, outpatient, carrier and plan-paid drug amounts added together
   - name: agg_top_diagnoses
+    description: One row per primary diagnosis code per year, ranked by payments
     columns:
       - name: diagnosis_year_key
+        description: Claim year and diagnosis code joined by a hyphen
         tests:
           - not_null
           - unique
-
+      - name: claim_year
+        description: Year the claim started
+      - name: primary_diagnosis_code
+        description: First ICD-9 diagnosis code on the claim
+      - name: claim_count
+        description: Number of claim records
+      - name: beneficiary_count
+        description: Number of different beneficiaries
+      - name: total_paid
+        description: Medicare payments for this code that year
+      - name: avg_paid_per_claim
+        description: Average payment per claim
+      - name: diagnosis_rank
+        description: Rank by total_paid within the year (1 = highest)
   - name: agg_spending_by_service
+    description: One row per year per service type
     columns:
       - name: service_year_key
+        description: Year and service type joined by a hyphen
         tests:
           - not_null
           - unique
+      - name: service_year
+        description: Year of the claim or prescription fill
       - name: service_type
+        description: inpatient, outpatient, carrier or prescription drugs
         tests:
           - accepted_values:
-              values: ['inpatient', 'outpatient', 'carrier', 'prescription drugs']
+              values:
+                - inpatient
+                - outpatient
+                - carrier
+                - prescription drugs
+      - name: record_count
+        description: Number of claim records or prescriptions
+      - name: beneficiary_count
+        description: Number of different beneficiaries
+      - name: total_paid
+        description: Amount paid by Medicare or the drug plan
+      - name: avg_paid_per_record
+        description: total_paid divided by record_count
+      - name: pct_of_year_total
+        description: Share of that year's total paid, in percent

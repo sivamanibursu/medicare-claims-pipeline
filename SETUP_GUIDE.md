@@ -1322,7 +1322,7 @@ ORDER BY table_name;
 ## 49. Schedule the Pipeline & Save to GitHub
 claims_pipeline.py now has schedule="@daily". Keep the DAG paused (toggle off) so it doesn't use Snowflake trial credits, as the data is static.
 
-Status: not yet confirmed.
+Result: pushed to GitHub; claims_pipeline is scheduled daily and paused.
 
 ```powershell
 # Go to the project folder
@@ -1333,17 +1333,37 @@ git status
 
 # Commit and push
 git add .
-git commit -m "Add claims pipeline DAG with daily schedule"
+git commit -m "Add three-task claims pipeline DAG and daily schedule"
 git push
 ```
+
+---
+
+## 50. Add the Data Dictionary
+Every Silver and Gold column now has a description in claims_dbt\models\staging\_staging_models.yml and claims_dbt\models\marts\_marts_models.yml. The tests are unchanged.
+
+Status: not yet confirmed.
+
+```powershell
+# Replace the two YML files with the new copies from Downloads
+cd D:\projects\medicare-claims-pipeline
+Copy-Item "$env:USERPROFILE\Downloads\_staging_models.yml" claims_dbt\models\staging\ -Force
+Copy-Item "$env:USERPROFILE\Downloads\_marts_models.yml" claims_dbt\models\marts\ -Force
+
+# Commit and push
+git add claims_dbt SETUP_GUIDE.md
+git commit -m "Add data dictionary for Silver and Gold models"
+git push
+```
+
+Then run snowflake\07_dbt_run_and_test.sql to confirm the build still passes.
 
 ---
 
 ## Next Steps
 Still to do, in order:
 
-1. **Data dictionary:** column descriptions in dbt for the Silver and Gold models.
-2. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
+1. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
 
 ---
 
