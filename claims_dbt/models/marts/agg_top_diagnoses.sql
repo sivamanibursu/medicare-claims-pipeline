@@ -1,4 +1,4 @@
-﻿{{ config(materialized='table', schema='gold') }}
+{{ config(materialized='table', schema='gold') }}
 
 with ranked_diagnoses as (
     select
