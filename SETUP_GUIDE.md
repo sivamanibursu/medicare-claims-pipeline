@@ -1342,7 +1342,7 @@ git push
 ## 50. Add the Data Dictionary
 Every Silver and Gold column now has a description in claims_dbt\models\staging\_staging_models.yml and claims_dbt\models\marts\_marts_models.yml. The tests are unchanged.
 
-Status: not yet confirmed.
+Result: pushed, and 07_dbt_run_and_test.sql returned SUCCESS = TRUE.
 
 ```powershell
 # Replace the two YML files with the new copies from Downloads
@@ -1360,10 +1360,43 @@ Then run snowflake\07_dbt_run_and_test.sql to confirm the build still passes.
 
 ---
 
-## Next Steps
-Still to do, in order:
+## 51. Write the README
+README.md gives the project overview: architecture, tools, data, models, tests and data quality findings.
 
-1. **README:** project overview for GitHub and the resume, including the Data Quality Notes.
+Status: not yet confirmed.
+
+```powershell
+# Replace the old README with the new one and push
+cd D:\projects\medicare-claims-pipeline
+Copy-Item "$env:USERPROFILE\Downloads\README.md" . -Force
+git add README.md SETUP_GUIDE.md
+git commit -m "Add project README"
+git push
+```
+
+---
+
+## 52. Save the Data Dictionary PDF
+medicare_claims_data_dictionary.pdf explains the Gold and Silver columns for analysts and data scientists.
+
+Status: not yet confirmed.
+
+```powershell
+# Create a docs folder, copy the PDF in and push
+cd D:\projects\medicare-claims-pipeline
+mkdir docs -Force
+Copy-Item "$env:USERPROFILE\Downloads\medicare_claims_data_dictionary.pdf" docs\ -Force
+git add docs SETUP_GUIDE.md
+git commit -m "Add data dictionary PDF"
+git push
+```
+
+---
+
+## Next Steps
+Still to do:
+
+1. **Text-to-SQL assistant:** ask a question in plain English and get a SQL query and its results from the Gold tables. It should allow only SELECT queries and use a read-only Snowflake role. Not built yet.
 
 ---
 
