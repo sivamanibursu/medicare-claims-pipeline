@@ -2,7 +2,7 @@
 
 with ranked_diagnoses as (
     select
-        claim_year || '-' || primary_diagnosis_code as diagnosis_year_key,
+        concat(claim_year, '-', primary_diagnosis_code) as diagnosis_year_key,
         claim_year,
         primary_diagnosis_code,
         count(*) as claim_count,
@@ -23,7 +23,7 @@ select
     r.diagnosis_year_key,
     r.claim_year,
     r.primary_diagnosis_code,
-    coalesce(d.diagnosis_description, 'Unmapped ICD-9 (' || r.primary_diagnosis_code || ')') as diagnosis_description,
+    coalesce(d.diagnosis_description, concat('Unmapped ICD-9 (', r.primary_diagnosis_code, ')')) as diagnosis_description,
     coalesce(d.diagnosis_category, 'Other / Unmapped') as diagnosis_category,
     r.claim_count,
     r.beneficiary_count,
