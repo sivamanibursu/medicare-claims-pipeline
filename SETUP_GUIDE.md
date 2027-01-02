@@ -1433,3 +1433,16 @@ function dbt { python -m dbt.cli.main @args }
 cd D:\projects\medicare-claims-pipeline\airflow
 docker compose up -d
 ```
+
+---
+
+## ICD-9 Seed & Text-to-SQL Assistant (Jan 2, 2027)
+- **ICD-9 Diagnosis Seed:** Added `claims_dbt/seeds/icd9_diagnosis_lookup.csv` (44 top ICD-9 codes configured as `VARCHAR` in `dbt_project.yml` so leading zeros like `'0389'` stay intact) and joined it into `agg_top_diagnoses` (`diagnosis_description`, `diagnosis_category`). Total dbt suite is now **11 models, 1 seed, 41 data tests**.
+- **Text-to-SQL Assistant:** Built `assistant/` (`schema_loader.py`, `sql_guardrails.py`, `app.py`, `Dockerfile`, `.env.example`) reading `_marts_models.yml` and querying `CLAIMS_DB.GOLD` via Google Gemini (`gemini-3.5-flash-lite`) + Streamlit.
+
+```powershell
+# Run the Text-to-SQL Assistant in Docker (open http://localhost:8501)
+cd D:\projects\medicare-claims-pipeline
+docker build -t medicare-sql-assistant -f assistant/Dockerfile .
+docker run --rm -p 8501:8501 --env-file assistant/.env medicare-sql-assistant
+```
